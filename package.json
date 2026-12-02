@@ -1,0 +1,18 @@
+{
+  "name": "litha-coffee-loader",
+  "version": "1.2.0",
+  "description": "A Litha Espresso coffee machine that fills a glass in a modal while your app loads (beans, espresso, milk, latte-art heart).",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": ["src", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "keywords": ["loader", "loading", "modal", "popup", "coffee", "espresso", "animation", "progress", "nuit-de-l-info"],
+  "license": "MIT"
+}

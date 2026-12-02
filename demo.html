@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — litha-coffee-loader</title>
+<style>
+  :root { --green: #0f5a3a; --paper: #f7f5ef; --ink: #1c2a24; --gold: #efe3bd; --gold-line: #b8892b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, serif; background: var(--paper); color: var(--ink); }
+  button { font: inherit; cursor: pointer; border-radius: 999px; border: 2px solid var(--green);
+    background: transparent; color: var(--green);
+    transition: transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .25s, background .2s, color .2s; }
+  button:hover { background: var(--green); color: #fff; }
+  /* soft lift on hover, little press on click */
+  .modes button:hover, .controls button:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15,90,58,.25); }
+  .modes button:active, .controls button:active { transform: translateY(1px) scale(.96); box-shadow: none; transition-duration: .1s; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #e0a43a; outline-offset: 2px; }
+
+  /* Top bar: brand on one side, language on the other */
+  .bar { position: fixed; top: 0; inset-inline: 0; height: 3.5rem; z-index: 20; display: flex;
+    align-items: center; justify-content: space-between; padding: 0 1.25rem;
+    background: rgba(247,245,239,.92); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(15,90,58,.15); }
+  .brand { font-style: italic; font-size: 1.2rem; color: var(--green); }
+  .lang { position: relative; }
+  .lang > button { padding: .4rem .9rem; background: var(--paper); color: var(--green); }
+  .lang > button:hover, .lang > button[aria-expanded="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold-line); }
+  .lang ul { position: absolute; inset-inline-end: 0; margin: .4rem 0 0; padding: .25rem; list-style: none;
+    background: var(--paper); border: 2px solid var(--green); border-radius: 14px; min-width: 9rem; }
+  .lang li button { display: block; width: 100%; padding: .4rem .8rem; border: 0; border-radius: 10px; text-align: start; }
+  .lang li button:hover { background: var(--gold); color: var(--ink); }
+  .lang li button[aria-selected="true"] { background: var(--green); color: #fff; }
+
+  /* Page */
+  .page { max-width: 960px; margin: 0 auto; padding: 6rem 1.5rem 4rem; text-align: center; }
+  h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); margin: 0 0 .75rem; }
+  .lead { font-size: 1.15rem; margin: 0 auto 2rem; max-width: 36rem; opacity: .85; }
+  .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .modes button { padding: .85rem 1.4rem; font-size: 1.05rem; }
+  .modes button[aria-pressed="true"] { background: var(--green); color: #fff; }
+
+  /* Preview card */
+  .card { max-width: 720px; margin: 2rem auto 0; padding: 1.5rem 1.75rem; text-align: start;
+    background: #fbfaf6; border: 1px solid rgba(15,90,58,.18); border-radius: 20px; }
+  .card.enter { animation: card-in .35s ease-out; }
+  @keyframes card-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .card.enter { animation: none; }
+    button { transition: none; }
+    .modes button:hover, .controls button:hover, .modes button:active, .controls button:active { transform: none; }
+  }
+  .card h2 { margin: 0 0 .4rem; font-size: 1.3rem; }
+  .card p { margin: 0; line-height: 1.6; }
+  .stage { position: relative; min-height: 480px; margin-top: 1rem; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; margin-top: .5rem; }
+  .controls input[type=range] { width: min(320px, 100%); accent-color: var(--green); }
+  .controls output { min-width: 3rem; text-align: center; font-variant-numeric: tabular-nums; }
+  .controls button { padding: .35rem .9rem; }
+</style>
+</head>
+<body>
+
+  <header class="bar">
+    <span class="brand">☕ Litha</span>
+    <div class="lang">
+      <button id="langBtn" aria-haspopup="listbox" aria-expanded="false"></button>
+      <ul id="langMenu" role="listbox" hidden>
+        <li><button role="option" data-lang="fr">Français</button></li>
+        <li><button role="option" data-lang="en">English</button></li>
+        <li><button role="option" data-lang="ar">العربية</button></li>
+      </ul>
+    </div>
+  </header>
+
+  <main class="page">
+    <h1>litha-coffee-loader</h1>
+    <p id="hint" class="lead"></p>
+
+    <div class="modes" role="group">
+      <button data-mode="latte"></button>
+      <button data-mode="espresso"></button>
+      <button data-mode="real"></button>
+      <button data-mode="manual"></button>
+      <button data-mode="custom"></button>
+    </div>
+
+    <section class="card" aria-live="polite">
+      <h2 id="cardTitle"></h2>
+      <p id="cardText"></p>
+      <div id="manual" hidden>
+        <div id="stage" class="stage"></div>
+        <div class="controls">
+          <input id="range" type="range" min="0" max="100" value="0">
+          <output id="pct" for="range">0%</output>
+          <button data-set="25">25%</button>
+          <button data-set="50">50%</button>
+          <button data-set="100">100%</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script type="module">
+  import { showLithaLoader, detectLang } from './src/index.js';
+  const $ = (id) => document.getElementById(id);
+
+  const T = {
+    fr: { langBtn: 'Langue', hint: 'Choisissez une démo. La langue se change en haut de la page.',
+      names: { latte: 'Latte (6 s)', espresso: 'Espresso seul', real: 'Vrai chargement', manual: 'Progression manuelle', custom: 'Couleurs perso' },
+      desc: { latte: 'Un latte progressif : mouture, espresso, puis lait, en 6 secondes.',
+              espresso: 'Un espresso seul, sans lait, avec sa crème, en 4 secondes.',
+              real: 'Le loader suit une vraie promesse (requête simulée de 7 s) : il attend à 95 % puis termine dès qu’elle est résolue.',
+              manual: 'Faites avancer la progression vous-même pour voir chaque étape.',
+              custom: 'Couleurs personnalisées et message final modifié.' },
+      customDone: 'Voilà !', range: 'Progression' },
+    en: { langBtn: 'Language', hint: 'Pick a demo. You can change the language at the top of the page.',
+      names: { latte: 'Latte (6 s)', espresso: 'Espresso only', real: 'Real loading', manual: 'Manual progress', custom: 'Custom colors' },
+      desc: { latte: 'A progressive latte: grinding, espresso, then milk, in 6 seconds.',
+              espresso: 'A plain espresso with its crema, no milk, in 4 seconds.',
+              real: 'The loader follows a real promise (a simulated 7 s request): it waits at 95% and finishes as soon as it resolves.',
+              manual: 'Move the progress yourself to see each stage.',
+              custom: 'Custom colors and a different final message.' },
+      customDone: 'Here you go!', range: 'Progress' },
+    ar: { langBtn: 'اللغة', hint: 'اختر عرضًا تجريبيًا. يمكنك تغيير اللغة من أعلى الصفحة.',
+      names: { latte: 'لاتيه (6 ث)', espresso: 'إسبريسو فقط', real: 'تحميل حقيقي', manual: 'تحكم يدوي', custom: 'ألوان مخصصة' },
+      desc: { latte: 'لاتيه متدرج: طحن ثم إسبريسو ثم حليب، في 6 ثوانٍ.',
+              espresso: 'إسبريسو فقط دون حليب، مع طبقة الكريما، في 4 ثوانٍ.',
+              real: 'يتبع المؤشر وعدًا حقيقيًا (طلب محاكى مدته 7 ثوانٍ): ينتظر عند 95% ثم يكتمل فور انتهائه.',
+              manual: 'حرّك التقدّم بنفسك لترى كل مرحلة.',
+              custom: 'ألوان مخصصة ورسالة ختامية مختلفة.' },
+      customDone: 'تفضّل!', range: 'التقدّم' },
+  };
+
+  let lang;
+  try { lang = localStorage.getItem('llc-demo-lang'); } catch (e) {}
+  if (!T[lang]) lang = detectLang();
+
+  let mode = 'latte';
+  let loader = null;          // loader currently on screen, so a language change updates it live
+  let manualDone = false;
+
+  function render() {
+    const t = T[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    $('langBtn').textContent = '🌐 ' + t.langBtn;
+    $('hint').textContent = t.hint;
+    $('cardTitle').textContent = t.names[mode];
+    $('cardText').textContent = t.desc[mode];
+    $('range').setAttribute('aria-label', t.range);
+    document.querySelectorAll('[data-mode]').forEach((b) => {
+      b.textContent = t.names[b.dataset.mode];
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    });
+    document.querySelectorAll('#langMenu [data-lang]').forEach((b) =>
+      b.setAttribute('aria-selected', String(b.dataset.lang === lang)));
+  }
+
+  function setLang(next) {
+    lang = next;
+    try { localStorage.setItem('llc-demo-lang', lang); } catch (e) {}
+    render();
+    if (loader) loader.setLang(lang);
+  }
+
+  // Language menu
+  const menu = $('langMenu'), btn = $('langBtn');
+  const toggle = (open) => { menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  btn.onclick = () => toggle(menu.hidden);
+  menu.onclick = (e) => { const b = e.target.closest('[data-lang]'); if (b) { setLang(b.dataset.lang); toggle(false); } };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.lang')) toggle(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
+
+  // Manual mode: the loader sits inside the card, the slider drives it
+  function setManual(v) {
+    $('range').value = v;
+    $('pct').textContent = v + '%';
+    if (loader) loader.setProgress(v);
+  }
+  $('range').oninput = (e) => setManual(Number(e.target.value));
+  document.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => setManual(Number(b.dataset.set))));
+
+  function closeManual() {
+    if (loader) loader.close();
+    loader = null;
+    $('stage').textContent = '';
+    $('manual').hidden = true;
+  }
+
+  function select(next, start = true) {
+    closeManual();
+    mode = next;
+    render();
+    const card = document.querySelector('.card'); // fade/scale the card in on every switch
+    card.classList.remove('enter');
+    void card.offsetWidth;
+    card.classList.add('enter');
+    if (!start) return;
+    const base = { lang };
+    if (mode === 'latte') loader = showLithaLoader({ ...base, duration: 6000 });
+    if (mode === 'espresso') loader = showLithaLoader({ ...base, duration: 4000, milk: false });
+    if (mode === 'real') {
+      const fakeRequest = new Promise((resolve) => setTimeout(resolve, 7000)); // stands for fetch(...)
+      loader = showLithaLoader({ ...base, duration: 5000 });
+      loader.track(fakeRequest);
+    }
+    if (mode === 'custom') loader = showLithaLoader({ ...base, duration: 5000, color: '#6b2d5c', coffeeColor: '#2b1408',
+      messages: { done: T[lang].customDone } });
+    if (mode === 'manual') {
+      $('manual').hidden = false;
+      setManual(0);
+      manualDone = false;
+      loader = showLithaLoader({ ...base, duration: 0, inline: true, container: $('stage'), closeOnDone: false, again: true,
+        onDone: () => { manualDone = true; },
+        onStage: (s) => { if (s === 'grind' && manualDone) { manualDone = false; setManual(0); } } });
+    }
+  }
+
+  document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => select(b.dataset.mode)));
+  select('latte', false); // show the first card without launching a loader
+</script>
+</body>
+</html>
