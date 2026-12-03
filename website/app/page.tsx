@@ -1,5 +1,6 @@
 import CodeBlock from './components/CodeBlock';
 import HeroActions from './components/HeroActions';
+import HeroScene from './components/HeroScene';
 import Playground from './components/Playground';
 
 const REPO = 'https://github.com/azizemih/Litha-coffee-Loader-nuit-info';
@@ -18,6 +19,7 @@ const OPTIONS: [string, string, string][] = [
   ['text / textDone', 'null', 'Raccourcis : un message pour toute la préparation / le message final.'],
   ['jokes', 'false', 'Messages humoristiques pendant la préparation.'],
   ['sound', 'false', 'Sons de machine à café (Web Audio, aucun fichier). Désactivé par défaut.'],
+  ['tilt', 'true', 'Effet 2.5D : la machine s’incline vers la souris, avec des couches en parallaxe.'],
   ['closeOnDone / closeDelay', 'true / 1500', 'Ferme la fenêtre automatiquement, après ce délai.'],
   ['again', 'false', 'Bouton « Un autre café » à la fin (pas de fermeture auto).'],
   ['dismissible', 'true', 'Une fois prêt : bouton ×, touche Échap, clic à l’extérieur.'],
@@ -86,6 +88,7 @@ export default function Home() {
 
       <main id="main">
         <section className="hero" id="top">
+          <HeroScene />
           <p className="eyebrow">Nuit de l’Info 2026 · Défi Litha Espresso Chartres</p>
           <h1>
             Faites couler le café,
@@ -102,6 +105,7 @@ export default function Home() {
             <li>Tout framework</li>
             <li>TypeScript</li>
             <li>Accessible</li>
+            <li>Effet 2.5D</li>
             <li>prefers-reduced-motion</li>
             <li>FR · EN · AR</li>
           </ul>
@@ -222,7 +226,7 @@ export default function Home() {
             <div className="card">
               <h3>Testé</h3>
               <p>
-                26 tests automatisés dans un vrai navigateur, sans dépendance : étapes de chaque boisson, mode
+                28 tests automatisés dans un vrai navigateur, sans dépendance : étapes de chaque boisson, mode
                 indéterminé, <code>track()</code>, langues, focus, clavier, sécurité des messages.
               </p>
             </div>

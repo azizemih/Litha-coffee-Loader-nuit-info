@@ -43,6 +43,8 @@ export interface LithaLoaderOptions {
   jokeInterval?: number;
   /** Coffee machine sounds (Web Audio, no files). Default false. Browsers only play sound after a user click. */
   sound?: boolean;
+  /** 2.5D: the machine leans toward the mouse, with parallax layers. Off for reduced motion. Default true. */
+  tilt?: boolean;
   closeOnDone?: boolean;
   closeDelay?: number;
   again?: boolean;

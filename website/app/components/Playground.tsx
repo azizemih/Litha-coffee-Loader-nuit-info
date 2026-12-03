@@ -49,7 +49,7 @@ function drive(loader: LithaLoader, mode: Mode, duration: number): () => void {
 
 function buildCode(o: {
   drink: LithaDrink; mode: Mode; duration: number; lang: Lang; color: string; coffeeColor: string;
-  showPercent: boolean; jokes: boolean; sound: boolean;
+  showPercent: boolean; jokes: boolean; sound: boolean; tilt: boolean;
 }): string {
   const opts: string[] = [];
   if (o.drink !== 'latte') opts.push(`drink: '${o.drink}'`);
@@ -62,6 +62,7 @@ function buildCode(o: {
   if (!o.showPercent) opts.push('showPercent: false');
   if (o.jokes) opts.push('jokes: true');
   if (o.sound) opts.push('sound: true');
+  if (!o.tilt) opts.push('tilt: false');
 
   const args = opts.length ? `{\n  ${opts.join(',\n  ')},\n}` : '';
   let code = `import { showLithaLoader } from 'litha-coffee-loader';\n\nconst loader = showLithaLoader(${args});`;
@@ -81,6 +82,7 @@ export default function Playground() {
   const [showPercent, setShowPercent] = useState(true);
   const [jokes, setJokes] = useState(true);
   const [sound, setSound] = useState(false);
+  const [tilt, setTilt] = useState(true);
   const [progress, setProgress] = useState(0);
   const [run, setRun] = useState(0); // bumped by "Préparer à nouveau"
 
@@ -90,11 +92,11 @@ export default function Playground() {
 
   const options = useMemo<LithaLoaderOptions>(
     () => ({
-      drink, lang, color, coffeeColor, showPercent, jokes, sound,
+      drink, lang, color, coffeeColor, showPercent, jokes, sound, tilt,
       duration: mode === 'manual' ? 0 : duration,
       indeterminate: mode === 'unknown',
     }),
-    [drink, lang, color, coffeeColor, showPercent, jokes, sound, mode, duration],
+    [drink, lang, color, coffeeColor, showPercent, jokes, sound, tilt, mode, duration],
   );
 
   // Live preview inside the stage: rebuilt whenever an option changes.
@@ -152,7 +154,7 @@ export default function Playground() {
     }, 350);
   }
 
-  const code = buildCode({ drink, mode, duration, lang, color, coffeeColor, showPercent, jokes, sound });
+  const code = buildCode({ drink, mode, duration, lang, color, coffeeColor, showPercent, jokes, sound, tilt });
   const modeHint = MODES.find((m) => m.id === mode)?.hint;
 
   return (
@@ -235,6 +237,9 @@ export default function Playground() {
             </label>
             <label className="check">
               <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} /> Son
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={tilt} onChange={(e) => setTilt(e.target.checked)} /> Effet 2.5D
             </label>
           </div>
         </fieldset>

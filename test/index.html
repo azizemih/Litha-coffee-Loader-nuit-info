@@ -273,6 +273,29 @@
     l.close();
   });
 
+  test('2.5D tilt follows the pointer and comes back when it leaves', async () => {
+    const l = showLithaLoader(base);
+    const { ov } = parts();
+    const r = ov.getBoundingClientRect();
+    ov.dispatchEvent(new PointerEvent('pointermove', { clientX: r.right - 1, clientY: r.top + 1, bubbles: true }));
+    await sleep(60);
+    assert(parseFloat(ov.style.getPropertyValue('--llc-px')) > 0.9, 'leans right');
+    assert(parseFloat(ov.style.getPropertyValue('--llc-py')) < -0.9, 'leans up');
+    ov.dispatchEvent(new PointerEvent('pointerleave'));
+    await sleep(60);
+    eq(ov.style.getPropertyValue('--llc-px'), '0.000', 'back to center');
+    l.close();
+  });
+
+  test('tilt: false keeps the machine still', async () => {
+    const l = showLithaLoader({ ...base, tilt: false });
+    const { ov } = parts();
+    ov.dispatchEvent(new PointerEvent('pointermove', { clientX: 0, clientY: 0, bubbles: true }));
+    await sleep(60);
+    eq(ov.style.getPropertyValue('--llc-px'), '', 'no tilt');
+    l.close();
+  });
+
   test('close() is safe to call twice and stops everything', async () => {
     let closed = 0;
     const l = showLithaLoader({ ...base, duration: 1000, onClose: () => closed++ });

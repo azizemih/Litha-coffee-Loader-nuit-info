@@ -1,8 +1,8 @@
-// litha-coffee-loader v1.3 — a Litha Espresso coffee machine that fills a glass while your app loads:
+// litha-coffee-loader v1.4 — a Litha Espresso coffee machine that fills a glass while your app loads:
 // grinding beans -> espresso -> milk -> foam -> ready. Latte, cappuccino, espresso or café long. No dependencies.
 
 const CSS = `
-.llc-overlay{--llc-color:#0f5a3a;--llc-coffee:#4a2c1a;--llc-e:0;--llc-m:0;--llc-f:0;
+.llc-overlay{--llc-color:#0f5a3a;--llc-coffee:#4a2c1a;--llc-e:0;--llc-m:0;--llc-f:0;--llc-px:0;--llc-py:0;
   position:fixed;inset:0;z-index:9999;display:grid;place-items:center;
   background:rgba(10,61,40,.55);font-family:Georgia,serif;transition:opacity .4s}
 .llc-overlay,.llc-overlay *,.llc-overlay *:before,.llc-overlay *:after{box-sizing:border-box}
@@ -11,13 +11,20 @@ const CSS = `
   width:min(320px,92vw);text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .llc-modal:focus{outline:none}
 .llc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.llc-scene{position:relative;width:240px;height:300px;margin:0 auto;contain:layout paint}
+.llc-scene{position:relative;width:240px;height:300px;margin:0 auto;contain:layout paint;
+  transform:perspective(900px) rotateX(calc(var(--llc-py)*-7deg)) rotateY(calc(var(--llc-px)*9deg));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
 .llc-scene>*,.llc-rig>*{position:absolute}
 .llc-rig{left:0;top:25px;width:240px;height:275px}
 .llc-overlay[data-stage=grind] .llc-rig{animation:llc-shake .12s linear infinite}
 .llc-dark{filter:brightness(.7)}
-.llc-top{left:30px;top:0;width:180px;height:34px;background:var(--llc-color);border-radius:16px 16px 4px 4px}
-.llc-body{left:30px;top:26px;width:180px;height:130px;background:var(--llc-color);color:#fff;
+.llc-top{left:30px;top:0;width:180px;height:34px;background:var(--llc-color);border-radius:10px 10px 4px 4px}
+.llc-top:before,.llc-top:after,.llc-body:after{content:"";position:absolute}
+.llc-top:before{left:0;bottom:100%;width:100%;height:11px;transform:skewX(-55deg);transform-origin:left bottom;
+  border-radius:6px 6px 0 0;background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.12)),var(--llc-color)}
+.llc-top:after,.llc-body:after{left:100%;top:0;width:16px;height:100%;transform:skewY(-35deg);transform-origin:left top;
+  border-radius:0 6px 8px 0;background:linear-gradient(rgba(0,0,0,.38),rgba(0,0,0,.38)),var(--llc-color)}
+.llc-body{left:30px;top:26px;width:180px;height:130px;color:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.16);
+  background:linear-gradient(120deg,rgba(255,255,255,.16),transparent 45%,rgba(0,0,0,.16)),var(--llc-color);
   display:flex;align-items:center;justify-content:center;border-radius:6px 6px 10px 10px}
 .llc-logo{width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.85);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
@@ -26,7 +33,8 @@ const CSS = `
 .llc-logo small:empty{display:none}
 .llc-led{left:48px;top:42px;width:10px;height:10px;border-radius:50%;background:#e0a43a;animation:llc-blink .8s ease-in-out infinite;transition:background .3s,box-shadow .3s}
 .llc-done .llc-led{background:#6be08c;animation:none;box-shadow:0 0 8px 2px rgba(107,224,140,.5)}
-.llc-spout{left:108px;top:156px;width:24px;height:20px;background:var(--llc-color);border-radius:0 0 8px 8px}
+.llc-spout{left:108px;top:156px;width:24px;height:20px;border-radius:0 0 8px 8px;
+  background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.18) 40%,rgba(0,0,0,.3)),var(--llc-color)}
 .llc-stream{left:117px;top:176px;width:6px;height:85px;background:var(--llc-coffee);border-radius:3px;overflow:hidden;
   transition:opacity .3s,background .3s}
 .llc-overlay[data-stage=grind] .llc-stream,.llc-done .llc-stream{opacity:0}
@@ -36,7 +44,12 @@ const CSS = `
 .llc-overlay[data-stage=milk] .llc-stream{background:#f3e3cf}
 .llc-overlay[data-stage=foam] .llc-stream{background:#fbf6ee}
 .llc-glass{left:85px;top:190px;width:70px;height:72px;border:3px solid #9fb3aa;border-top-color:transparent;
-  border-radius:2px 2px 14px 14px;overflow:hidden;background:rgba(255,255,255,.5)}
+  border-bottom-width:5px;border-radius:2px 2px 14px 14px;overflow:hidden;background:rgba(255,255,255,.5)}
+.llc-glass:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent 4%,rgba(255,255,255,.55) 14%,transparent 28%,transparent 72%,rgba(0,0,0,.16))}
+.llc-rim{left:85px;top:184px;width:70px;height:12px;border:2px solid #9fb3aa;border-radius:50%;background:rgba(255,255,255,.2)}
+.llc-floor{left:22px;top:259px;width:210px;height:16px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(0,0,0,.3),transparent);translate:calc(var(--llc-px)*-10px) 0;transition:translate .5s}
 .llc-done .llc-glass{animation:llc-bounce .5s ease-out}
 .llc-coffee,.llc-milk,.llc-foam{position:absolute;inset:0;will-change:transform;transition:transform .3s ease-out}
 .llc-coffee{background:var(--llc-coffee);transform:translateY(calc((1 - var(--llc-e))*100%))}
@@ -72,13 +85,13 @@ const CSS = `
 .llc-again:focus-visible,.llc-close:focus-visible{outline:3px solid #e0a43a;outline-offset:2px}
 .llc-overlay.llc-inline{position:absolute;background:none}
 .llc-inline .llc-modal{box-shadow:none;background:transparent}
-.llc-tray{left:30px;top:262px;width:180px;height:8px;background:var(--llc-color);border-radius:4px}
-.llc-steam{left:95px;top:150px;width:50px;height:40px}
+.llc-tray{left:30px;top:262px;width:180px;height:8px;background:var(--llc-color);border-radius:4px;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.llc-steam{left:95px;top:150px;width:50px;height:40px;translate:calc(var(--llc-px)*10px) calc(var(--llc-py)*6px);transition:translate .5s}
 .llc-steam i{position:absolute;bottom:0;width:8px;height:22px;background:rgba(70,90,80,.35);border-radius:50%;filter:blur(3px);opacity:0}
 .llc-steam i:nth-child(1){left:6px}.llc-steam i:nth-child(2){left:21px}.llc-steam i:nth-child(3){left:36px}
 .llc-done .llc-steam i{animation:llc-rise 1.4s ease-out infinite}
 .llc-done .llc-steam i:nth-child(2){animation-delay:.2s}.llc-done .llc-steam i:nth-child(3){animation-delay:.4s}
-.llc-beans{left:0;top:0;width:240px;height:60px}
+.llc-beans{left:0;top:0;width:240px;height:60px;translate:calc(var(--llc-px)*7px) calc(var(--llc-py)*5px);transition:translate .5s}
 .llc-beans i{position:absolute;top:0;width:8px;height:12px;background:#4a2c1a;border-radius:50%;opacity:0}
 .llc-overlay[data-stage=grind] .llc-beans i{animation:llc-bean .8s linear infinite}
 .llc-beans i:nth-child(1){left:95px}.llc-beans i:nth-child(2){left:112px;animation-delay:.15s}
@@ -103,6 +116,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
   .llc-rig,.llc-led,.llc-steam i,.llc-beans i,.llc-glass,.llc-shine,.llc-art,.llc-coffee:before,.llc-milk:before,.llc-foam:before,.llc-swap,.llc-stream:before{animation:none!important}
   .llc-coffee,.llc-milk,.llc-foam,.llc-cocoa{transition:none}
+  .llc-scene{transform:none;transition:none}.llc-floor,.llc-steam,.llc-beans{translate:none}
   .llc-overlay{transition:none}.llc-done .llc-art{transform:translateX(-50%) rotate(-45deg) scale(1)}}
 `;
 
@@ -203,7 +217,7 @@ export function showLithaLoader(options = {}) {
   const o = {
     duration: 5000, indeterminate: false, lang: 'auto', drink: null, milk: true, showPercent: true,
     color: '#0f5a3a', coffeeColor: '#4a2c1a', brand: 'Litha', brandSub: 'ESPRESSO', messages: {},
-    text: null, textDone: null, jokes: false, jokeInterval: 3500, sound: false,
+    text: null, textDone: null, jokes: false, jokeInterval: 3500, sound: false, tilt: true,
     closeOnDone: true, closeDelay: 1500, again: false, dismissible: true, inline: false,
     container: null, onDone: null, onStage: null, onClose: null,
     ...options,
@@ -232,6 +246,7 @@ export function showLithaLoader(options = {}) {
       <div class="llc-scene" role="progressbar" aria-labelledby="${id}-t" aria-valuemin="0" aria-valuemax="100">
         <div class="llc-beans" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="llc-rig" aria-hidden="true">
+          <div class="llc-floor"></div>
           <div class="llc-top llc-dark"></div>
           <div class="llc-body"><div class="llc-logo"><b></b><small></small></div></div>
           <div class="llc-led"></div>
@@ -241,6 +256,7 @@ export function showLithaLoader(options = {}) {
             <div class="llc-foam"></div><div class="llc-milk"></div><div class="llc-coffee"></div>
             <div class="llc-art"></div><div class="llc-cocoa"></div><div class="llc-shine"></div>
           </div>
+          <div class="llc-rim"></div>
           <div class="llc-tray llc-dark"></div>
           <div class="llc-steam"><i></i><i></i><i></i></div>
         </div>
@@ -450,6 +466,7 @@ export function showLithaLoader(options = {}) {
     stopTimer();
     stopJokes();
     clearTimeout(closeTimer);
+    cancelAnimationFrame(tiltRaf);
     if (sound) sound.stop();
     keyTarget.removeEventListener('keydown', onKey);
     const hadFocus = overlay.contains(document.activeElement);
@@ -459,6 +476,28 @@ export function showLithaLoader(options = {}) {
       prevFocus.focus({ preventScroll: true });
     }
     if (typeof o.onClose === 'function') o.onClose();
+  }
+
+  // 2.5D: the machine leans toward the pointer (rAF-throttled; only CSS variables change).
+  let tiltRaf = 0, tx = 0, ty = 0;
+  const unit = (x) => Math.max(-1, Math.min(1, x));
+  function applyTilt() {
+    tiltRaf = 0;
+    overlay.style.setProperty('--llc-px', tx.toFixed(3));
+    overlay.style.setProperty('--llc-py', ty.toFixed(3));
+  }
+  function onPointer(e) {
+    if (e.type === 'pointerleave') tx = ty = 0;
+    else {
+      const r = overlay.getBoundingClientRect();
+      tx = unit((e.clientX - r.left - r.width / 2) / (r.width / 2 || 1));
+      ty = unit((e.clientY - r.top - r.height / 2) / (r.height / 2 || 1));
+    }
+    if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
+  }
+  if (o.tilt && !reducedMotion()) {
+    overlay.addEventListener('pointermove', onPointer);
+    overlay.addEventListener('pointerleave', onPointer);
   }
 
   keyTarget.addEventListener('keydown', onKey);

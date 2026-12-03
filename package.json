@@ -1,6 +1,6 @@
 {
   "name": "litha-coffee-loader",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "A Litha Espresso coffee machine that fills a glass in a modal while your app loads (latte, cappuccino, espresso or café long).",
   "type": "module",
   "main": "src/index.js",
