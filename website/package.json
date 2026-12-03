@@ -1,0 +1,23 @@
+{
+  "name": "litha-coffee-loader-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Demo and documentation website for litha-coffee-loader, built with Next.js.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "npx serve out"
+  },
+  "dependencies": {
+    "litha-coffee-loader": "file:..",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -56,6 +56,9 @@
   .controls input[type=range] { width: min(320px, 100%); accent-color: var(--green); }
   .controls output { min-width: 3rem; text-align: center; font-variant-numeric: tabular-nums; }
   .controls button { padding: .35rem .9rem; }
+  .options { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; margin-top: 1rem; }
+  .options label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+  .options input { accent-color: var(--green); width: 1.1rem; height: 1.1rem; }
 </style>
 </head>
 <body>
@@ -78,10 +81,17 @@
 
     <div class="modes" role="group">
       <button data-mode="latte"></button>
+      <button data-mode="cappuccino"></button>
       <button data-mode="espresso"></button>
+      <button data-mode="long"></button>
       <button data-mode="real"></button>
+      <button data-mode="unknown"></button>
       <button data-mode="manual"></button>
       <button data-mode="custom"></button>
+    </div>
+    <div class="options">
+      <label><input id="optJokes" type="checkbox" checked> <span id="lblJokes"></span></label>
+      <label><input id="optSound" type="checkbox"> <span id="lblSound"></span></label>
     </div>
 
     <section class="card" aria-live="polite">
@@ -106,29 +116,38 @@
 
   const T = {
     fr: { langBtn: 'Langue', hint: 'Choisissez une démo. La langue se change en haut de la page.',
-      names: { latte: 'Latte (6 s)', espresso: 'Espresso seul', real: 'Vrai chargement', manual: 'Progression manuelle', custom: 'Couleurs perso' },
+      names: { latte: 'Latte (6 s)', cappuccino: 'Cappuccino', espresso: 'Espresso', long: 'Café long', real: 'Vrai chargement', unknown: 'Durée inconnue', manual: 'Progression manuelle', custom: 'Couleurs perso' },
       desc: { latte: 'Un latte progressif : mouture, espresso, puis lait, en 6 secondes.',
-              espresso: 'Un espresso seul, sans lait, avec sa crème, en 4 secondes.',
+              cappuccino: 'Espresso, lait, puis une belle mousse saupoudrée de cacao, en 7 secondes.',
+              espresso: 'Un espresso court avec sa crème, en 4 secondes.',
+              long: 'Un café long, sans lait, avec sa crème, en 5 secondes.',
+              unknown: 'Chargement à durée indéterminée : pas de pourcentage, le verre se remplit de plus en plus lentement, puis termine quand le travail est fini (ici entre 4 et 9 s).',
               real: 'Le loader suit une vraie promesse (requête simulée de 7 s) : il attend à 95 % puis termine dès qu’elle est résolue.',
               manual: 'Faites avancer la progression vous-même pour voir chaque étape.',
               custom: 'Couleurs personnalisées et message final modifié.' },
-      customDone: 'Voilà !', range: 'Progression' },
+      customDone: 'Voilà !', range: 'Progression', jokes: 'Messages humoristiques', sound: 'Son (machine à café)' },
     en: { langBtn: 'Language', hint: 'Pick a demo. You can change the language at the top of the page.',
-      names: { latte: 'Latte (6 s)', espresso: 'Espresso only', real: 'Real loading', manual: 'Manual progress', custom: 'Custom colors' },
+      names: { latte: 'Latte (6 s)', cappuccino: 'Cappuccino', espresso: 'Espresso', long: 'Café long', real: 'Real loading', unknown: 'Unknown time', manual: 'Manual progress', custom: 'Custom colors' },
       desc: { latte: 'A progressive latte: grinding, espresso, then milk, in 6 seconds.',
-              espresso: 'A plain espresso with its crema, no milk, in 4 seconds.',
+              cappuccino: 'Espresso, milk, then a thick foam dusted with cocoa, in 7 seconds.',
+              espresso: 'A short espresso with its crema, in 4 seconds.',
+              long: 'A long coffee, no milk, with its crema, in 5 seconds.',
+              unknown: 'Loading time unknown: no percentage, the glass fills slower and slower, then finishes when the work is done (here 4 to 9 s).',
               real: 'The loader follows a real promise (a simulated 7 s request): it waits at 95% and finishes as soon as it resolves.',
               manual: 'Move the progress yourself to see each stage.',
               custom: 'Custom colors and a different final message.' },
-      customDone: 'Here you go!', range: 'Progress' },
+      customDone: 'Here you go!', range: 'Progress', jokes: 'Funny messages', sound: 'Sound (coffee machine)' },
     ar: { langBtn: 'اللغة', hint: 'اختر عرضًا تجريبيًا. يمكنك تغيير اللغة من أعلى الصفحة.',
-      names: { latte: 'لاتيه (6 ث)', espresso: 'إسبريسو فقط', real: 'تحميل حقيقي', manual: 'تحكم يدوي', custom: 'ألوان مخصصة' },
+      names: { latte: 'لاتيه (6 ث)', cappuccino: 'كابتشينو', espresso: 'إسبريسو', long: 'قهوة طويلة', real: 'تحميل حقيقي', unknown: 'مدة غير معروفة', manual: 'تحكم يدوي', custom: 'ألوان مخصصة' },
       desc: { latte: 'لاتيه متدرج: طحن ثم إسبريسو ثم حليب، في 6 ثوانٍ.',
-              espresso: 'إسبريسو فقط دون حليب، مع طبقة الكريما، في 4 ثوانٍ.',
+              cappuccino: 'إسبريسو ثم حليب ثم رغوة كثيفة مرشوشة بالكاكاو، في 7 ثوانٍ.',
+              espresso: 'إسبريسو قصير مع طبقة الكريما، في 4 ثوانٍ.',
+              long: 'قهوة طويلة دون حليب، مع الكريما، في 5 ثوانٍ.',
+              unknown: 'تحميل بمدة غير معروفة: بلا نسبة مئوية، يمتلئ الكوب ببطء متزايد ثم يكتمل عند انتهاء العمل (هنا بين 4 و9 ثوانٍ).',
               real: 'يتبع المؤشر وعدًا حقيقيًا (طلب محاكى مدته 7 ثوانٍ): ينتظر عند 95% ثم يكتمل فور انتهائه.',
               manual: 'حرّك التقدّم بنفسك لترى كل مرحلة.',
               custom: 'ألوان مخصصة ورسالة ختامية مختلفة.' },
-      customDone: 'تفضّل!', range: 'التقدّم' },
+      customDone: 'تفضّل!', range: 'التقدّم', jokes: 'رسائل فكاهية', sound: 'صوت آلة القهوة' },
   };
 
   let lang;
@@ -148,6 +167,8 @@
     $('cardTitle').textContent = t.names[mode];
     $('cardText').textContent = t.desc[mode];
     $('range').setAttribute('aria-label', t.range);
+    $('lblJokes').textContent = t.jokes;
+    $('lblSound').textContent = t.sound;
     document.querySelectorAll('[data-mode]').forEach((b) => {
       b.textContent = t.names[b.dataset.mode];
       b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
@@ -196,9 +217,15 @@
     void card.offsetWidth;
     card.classList.add('enter');
     if (!start) return;
-    const base = { lang };
+    const base = { lang, jokes: $('optJokes').checked, sound: $('optSound').checked };
     if (mode === 'latte') loader = showLithaLoader({ ...base, duration: 6000 });
-    if (mode === 'espresso') loader = showLithaLoader({ ...base, duration: 4000, milk: false });
+    if (mode === 'cappuccino') loader = showLithaLoader({ ...base, duration: 7000, drink: 'cappuccino' });
+    if (mode === 'espresso') loader = showLithaLoader({ ...base, duration: 4000, drink: 'espresso' });
+    if (mode === 'long') loader = showLithaLoader({ ...base, duration: 5000, drink: 'long' });
+    if (mode === 'unknown') {
+      const l = loader = showLithaLoader({ ...base, indeterminate: true, drink: 'cappuccino' });
+      setTimeout(() => l.complete(), 4000 + Math.random() * 5000); // stands for work of unknown length
+    }
     if (mode === 'real') {
       const fakeRequest = new Promise((resolve) => setTimeout(resolve, 7000)); // stands for fetch(...)
       loader = showLithaLoader({ ...base, duration: 5000 });

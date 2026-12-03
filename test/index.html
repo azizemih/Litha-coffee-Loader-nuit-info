@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>litha-coffee-loader — tests</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; }
+  li.pass { color: #0f5a3a; } li.fail { color: #b00020; }
+  #summary { font-weight: 700; font-size: 1.2rem; }
+</style>
+</head>
+<body>
+<h1>litha-coffee-loader — tests</h1>
+<p id="summary">Running…</p>
+<ol id="list"></ol>
+<script type="module">
+  import { showLithaLoader, detectLang } from '../src/index.js';
+
+  const tests = [];
+  const test = (name, fn) => tests.push({ name, fn });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+  function eq(a, b, msg) { if (a !== b) throw new Error(`${msg || 'expected equal'}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); }
+  const parts = (l) => {
+    const ov = [...document.querySelectorAll('.llc-overlay')].pop();
+    return { ov, scene: ov.querySelector('.llc-scene'), msg: ov.querySelector('.llc-msg'), pct: ov.querySelector('.llc-pct') };
+  };
+  const base = { duration: 0, lang: 'en', closeOnDone: false };
+
+  test('opens a modal dialog in the page', () => {
+    const l = showLithaLoader(base);
+    const { ov } = parts();
+    const modal = ov.querySelector('.llc-modal');
+    eq(ov.parentNode, document.body, 'parent');
+    eq(modal.getAttribute('role'), 'dialog');
+    eq(modal.getAttribute('aria-modal'), 'true');
+    eq(ov.querySelector('.llc-logo b').textContent, 'Litha', 'brand');
+    eq(ov.querySelector('.llc-logo small').textContent, 'ESPRESSO', 'brand sub');
+    l.close();
+  });
+
+  test('styles are injected only once', () => {
+    const a = showLithaLoader(base), b = showLithaLoader(base);
+    eq(document.querySelectorAll('style[data-litha-loader]').length, 1);
+    a.close(); b.close();
+  });
+
+  test('setProgress updates aria-valuenow, percent and stage', () => {
+    const l = showLithaLoader(base);
+    const { ov, scene, pct, msg } = parts();
+    l.setProgress(50);
+    eq(scene.getAttribute('aria-valuenow'), '50');
+    eq(pct.textContent.trim(), '50%');
+    eq(ov.dataset.stage, 'pour');
+    eq(msg.textContent, 'Pulling the espresso…');
+    l.setProgress(-20);
+    eq(scene.getAttribute('aria-valuenow'), '0', 'clamped to 0');
+    l.close();
+  });
+
+  test('cappuccino goes through grind, pour, milk, foam, done', () => {
+    const seen = [];
+    const l = showLithaLoader({ ...base, drink: 'cappuccino', onStage: (s) => seen.push(s) });
+    for (const p of [5, 30, 70, 95, 100]) l.setProgress(p);
+    eq(seen.join(), 'grind,pour,milk,foam,done');
+    eq(parts().ov.dataset.top, 'cocoa');
+    l.close();
+  });
+
+  test('latte has no foam stage, espresso has no milk stage', () => {
+    const latte = [], esp = [];
+    const a = showLithaLoader({ ...base, drink: 'latte', onStage: (s) => latte.push(s) });
+    for (let p = 0; p <= 100; p += 1) a.setProgress(p);
+    const b = showLithaLoader({ ...base, drink: 'espresso', onStage: (s) => esp.push(s) });
+    for (let p = 0; p <= 100; p += 1) b.setProgress(p);
+    eq(latte.join(), 'grind,pour,milk,done');
+    eq(esp.join(), 'grind,pour,done');
+    a.close(); b.close();
+  });
+
+  test('legacy milk:false still gives an espresso', () => {
+    const l = showLithaLoader({ ...base, milk: false });
+    eq(parts().ov.dataset.drink, 'espresso');
+    l.close();
+  });
+
+  test('the glass fills: coffee level grows with progress', () => {
+    const l = showLithaLoader({ ...base, drink: 'long' });
+    const { ov } = parts();
+    l.setProgress(20);
+    const a = parseFloat(ov.style.getPropertyValue('--llc-e'));
+    l.setProgress(80);
+    const b = parseFloat(ov.style.getPropertyValue('--llc-e'));
+    assert(b > a && a >= 0, `level ${a} -> ${b}`);
+    l.setProgress(100);
+    eq(ov.style.getPropertyValue('--llc-e'), '0.900', 'full long coffee');
+    l.close();
+  });
+
+  test('100% finishes: done class, onDone, message', () => {
+    let done = 0;
+    const l = showLithaLoader({ ...base, onDone: () => done++ });
+    l.setProgress(100);
+    l.setProgress(100);
+    const { ov, msg, pct } = parts();
+    assert(ov.classList.contains('llc-done'));
+    eq(done, 1, 'onDone once');
+    eq(msg.textContent, 'Your coffee is ready');
+    eq(pct.textContent, '', 'no percent when done');
+    l.close();
+  });
+
+  test('indeterminate: no percent, no aria-valuenow, then switches to real progress', async () => {
+    const l = showLithaLoader({ ...base, indeterminate: true });
+    const { scene, pct } = parts();
+    await sleep(120);
+    assert(!scene.hasAttribute('aria-valuenow'), 'no valuenow');
+    eq(pct.textContent, '');
+    l.setProgress(40);
+    eq(scene.getAttribute('aria-valuenow'), '40');
+    eq(pct.textContent.trim(), '40%');
+    await sleep(80);
+    eq(scene.getAttribute('aria-valuenow'), '40', 'timer stopped');
+    l.close();
+  });
+
+  test('indeterminate never finishes by itself, complete() does', async () => {
+    const l = showLithaLoader({ ...base, indeterminate: true, duration: 50 });
+    await sleep(400);
+    const { ov } = parts();
+    assert(!ov.classList.contains('llc-done'), 'still brewing');
+    l.complete();
+    assert(ov.classList.contains('llc-done'));
+    l.close();
+  });
+
+  test('timed mode finishes and auto-closes', async () => {
+    let closed = 0;
+    showLithaLoader({ duration: 150, lang: 'en', closeDelay: 10, onClose: () => closed++ });
+    const { ov } = parts();
+    await sleep(900);
+    eq(closed, 1, 'onClose called');
+    assert(!document.contains(ov), 'removed from page');
+  });
+
+  test('track(promise) completes when it resolves', async () => {
+    let done = 0;
+    const l = showLithaLoader({ ...base, onDone: () => done++ });
+    const value = await l.track(sleep(30).then(() => 42));
+    await sleep(0);
+    eq(value, 42, 'returns the same promise');
+    eq(done, 1);
+    l.close();
+  });
+
+  test('track(promise) closes the loader when it rejects', async () => {
+    let closed = 0;
+    const l = showLithaLoader({ ...base, onClose: () => closed++ });
+    await l.track(Promise.reject(new Error('x'))).catch(() => {});
+    await sleep(0);
+    eq(closed, 1);
+  });
+
+  test('track keeps a timed loader at 95% until the promise resolves', async () => {
+    let resolve;
+    const l = showLithaLoader({ ...base, duration: 60 });
+    l.track(new Promise((r) => (resolve = r)));
+    await sleep(300);
+    const { ov, scene } = parts();
+    assert(!ov.classList.contains('llc-done'), 'waiting');
+    assert(Number(scene.getAttribute('aria-valuenow')) <= 95, 'capped');
+    resolve();
+    await sleep(1000);
+    assert(ov.classList.contains('llc-done'), 'done after resolve');
+    l.close();
+  });
+
+  test('setLang switches messages and direction', () => {
+    const l = showLithaLoader(base);
+    l.setProgress(50);
+    l.setLang('ar');
+    const { ov, msg } = parts();
+    eq(msg.textContent, 'جارٍ استخلاص الإسبريسو…');
+    eq(ov.querySelector('.llc-label').dir, 'rtl');
+    l.setLang('fr');
+    eq(msg.textContent, 'Extraction de l’espresso…');
+    l.close();
+  });
+
+  test('detectLang returns a supported language', () => {
+    assert(['fr', 'en', 'ar'].includes(detectLang()));
+  });
+
+  test('custom messages are shown as text, never as HTML', () => {
+    const l = showLithaLoader({ ...base, text: '<img src=x onerror=alert(1)>' });
+    const { ov, msg } = parts();
+    eq(msg.textContent, '<img src=x onerror=alert(1)>');
+    eq(ov.querySelector('.llc-msg img'), null);
+    l.close();
+  });
+
+  test('jokes: shown while brewing, custom list, hidden when done', () => {
+    const l = showLithaLoader({ ...base, jokes: true, messages: { jokes: ['Ha!'] } });
+    const joke = parts().ov.querySelector('.llc-joke');
+    eq(joke.textContent, 'Ha!');
+    l.setProgress(100);
+    eq(joke.textContent, '');
+    l.close();
+  });
+
+  test('custom colors are applied', () => {
+    const l = showLithaLoader({ ...base, color: 'rgb(1, 2, 3)', coffeeColor: 'rgb(4, 5, 6)' });
+    const { ov } = parts();
+    eq(ov.style.getPropertyValue('--llc-color'), 'rgb(1, 2, 3)');
+    eq(getComputedStyle(ov.querySelector('.llc-body')).backgroundColor, 'rgb(1, 2, 3)');
+    l.close();
+  });
+
+  test('Escape closes only once the coffee is ready', () => {
+    let closed = 0;
+    const l = showLithaLoader({ ...base, onClose: () => closed++ });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    eq(closed, 0, 'not while brewing');
+    l.setProgress(100);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    eq(closed, 1, 'closes when done');
+  });
+
+  test('focus goes back to where it was after close', async () => {
+    const btn = document.createElement('button');
+    document.body.appendChild(btn);
+    btn.focus();
+    const l = showLithaLoader(base);
+    assert(parts().ov.contains(document.activeElement), 'focus moved into the modal');
+    l.close();
+    eq(document.activeElement, btn);
+    btn.remove();
+  });
+
+  test('restart empties the glass and brews again', () => {
+    const l = showLithaLoader({ ...base, again: true });
+    l.setProgress(100);
+    const { ov, scene } = parts();
+    ov.querySelector('.llc-again').click();
+    assert(!ov.classList.contains('llc-done'));
+    eq(scene.getAttribute('aria-valuenow'), '0');
+    eq(ov.dataset.stage, 'grind');
+    l.close();
+  });
+
+  test('inline mode renders inside the container, without dialog role', () => {
+    const box = document.createElement('div');
+    box.style.position = 'relative';
+    document.body.appendChild(box);
+    const l = showLithaLoader({ ...base, inline: true, container: box });
+    const ov = box.querySelector('.llc-overlay');
+    assert(ov && ov.classList.contains('llc-inline'));
+    eq(ov.querySelector('.llc-modal').getAttribute('role'), null);
+    l.close();
+    box.remove();
+  });
+
+  test('a bad container throws a clear error', () => {
+    let err;
+    try { showLithaLoader({ container: 'nope' }); } catch (e) { err = e; }
+    assert(err instanceof TypeError, 'TypeError');
+  });
+
+  test('sound is off by default and does not break when on', () => {
+    const l = showLithaLoader({ ...base, sound: true });
+    l.setProgress(50);
+    l.setProgress(100);
+    l.close();
+  });
+
+  test('close() is safe to call twice and stops everything', async () => {
+    let closed = 0;
+    const l = showLithaLoader({ ...base, duration: 1000, onClose: () => closed++ });
+    l.close(); l.close();
+    l.setProgress(50); l.complete(); l.restart();
+    eq(closed, 1);
+    await sleep(450);
+    eq(document.querySelectorAll('.llc-overlay').length, 0, 'all overlays removed');
+  });
+
+  // Runner
+  const list = document.getElementById('list');
+  let failed = 0;
+  const results = [];
+  for (const t of tests) {
+    const li = document.createElement('li');
+    try {
+      await t.fn();
+      li.className = 'pass';
+      li.textContent = '✔ ' + t.name;
+      results.push({ name: t.name, ok: true });
+    } catch (e) {
+      failed++;
+      li.className = 'fail';
+      li.textContent = '✘ ' + t.name + ' — ' + e.message;
+      results.push({ name: t.name, ok: false, error: e.message });
+    }
+    list.appendChild(li);
+  }
+  const summary = `${tests.length - failed}/${tests.length} passed`;
+  document.getElementById('summary').textContent = failed ? `✘ ${summary}` : `✔ ${summary}`;
+  window.__testResults = { passed: tests.length - failed, failed, results };
+</script>
+</body>
+</html>

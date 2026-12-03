@@ -1,22 +1,30 @@
 export type LithaLang = 'fr' | 'en' | 'ar';
-export type LithaStage = 'grind' | 'pour' | 'milk' | 'done';
+export type LithaStage = 'grind' | 'pour' | 'milk' | 'foam' | 'done';
+export type LithaDrink = 'latte' | 'cappuccino' | 'espresso' | 'long';
 
 export interface LithaMessages {
   title?: string;
   grind?: string;
   pour?: string;
   milk?: string;
+  foam?: string;
   done?: string;
   again?: string;
   close?: string;
+  /** Funny lines shown one after the other while brewing (when `jokes` is on). */
+  jokes?: string[];
 }
 
 export interface LithaLoaderOptions {
   /** Milliseconds to brew. 0 = you drive it with setProgress(). Default 5000. */
   duration?: number;
+  /** Unknown loading time: the glass fills slower and slower, never ends by itself; finish with complete(), track() or setProgress(). Default false. */
+  indeterminate?: boolean;
   /** 'auto' = the user's browser language. Default 'auto'. */
   lang?: 'auto' | LithaLang;
-  /** true = latte (espresso + milk + heart), false = espresso with crema. Default true. */
+  /** Which coffee to brew. Default 'latte'. */
+  drink?: LithaDrink;
+  /** Older shortcut: false = espresso (same as drink: 'espresso'). Ignored when `drink` is set. */
   milk?: boolean;
   showPercent?: boolean;
   /** Machine color. Default '#0f5a3a' (Litha green). */
@@ -29,6 +37,12 @@ export interface LithaLoaderOptions {
   messages?: LithaMessages;
   text?: string | null;
   textDone?: string | null;
+  /** Show funny lines while brewing. Default false. */
+  jokes?: boolean;
+  /** Milliseconds between two funny lines. Default 3500. */
+  jokeInterval?: number;
+  /** Coffee machine sounds (Web Audio, no files). Default false. Browsers only play sound after a user click. */
+  sound?: boolean;
   closeOnDone?: boolean;
   closeDelay?: number;
   again?: boolean;

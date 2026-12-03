@@ -1,8 +1,8 @@
-// litha-coffee-loader v1.2 — a Litha Espresso coffee machine that fills a glass while your app loads:
-// grinding beans -> espresso -> milk -> latte-art heart. No dependencies.
+// litha-coffee-loader v1.3 — a Litha Espresso coffee machine that fills a glass while your app loads:
+// grinding beans -> espresso -> milk -> foam -> ready. Latte, cappuccino, espresso or café long. No dependencies.
 
 const CSS = `
-.llc-overlay{--llc-color:#0f5a3a;--llc-coffee:#4a2c1a;--llc-e:0;--llc-m:0;
+.llc-overlay{--llc-color:#0f5a3a;--llc-coffee:#4a2c1a;--llc-e:0;--llc-m:0;--llc-f:0;
   position:fixed;inset:0;z-index:9999;display:grid;place-items:center;
   background:rgba(10,61,40,.55);font-family:Georgia,serif;transition:opacity .4s}
 .llc-overlay,.llc-overlay *,.llc-overlay *:before,.llc-overlay *:after{box-sizing:border-box}
@@ -32,24 +32,31 @@ const CSS = `
 .llc-overlay[data-stage=grind] .llc-stream,.llc-done .llc-stream{opacity:0}
 .llc-stream:before{content:"";position:absolute;left:0;right:0;top:-30px;height:30px;will-change:transform;
   background:linear-gradient(transparent,rgba(255,255,255,.4),transparent)}
-.llc-overlay[data-stage=pour] .llc-stream:before,.llc-overlay[data-stage=milk] .llc-stream:before{animation:llc-flow .7s linear infinite}
+.llc-overlay[data-stage=pour] .llc-stream:before,.llc-overlay[data-stage=milk] .llc-stream:before,.llc-overlay[data-stage=foam] .llc-stream:before{animation:llc-flow .7s linear infinite}
 .llc-overlay[data-stage=milk] .llc-stream{background:#f3e3cf}
+.llc-overlay[data-stage=foam] .llc-stream{background:#fbf6ee}
 .llc-glass{left:85px;top:190px;width:70px;height:72px;border:3px solid #9fb3aa;border-top-color:transparent;
   border-radius:2px 2px 14px 14px;overflow:hidden;background:rgba(255,255,255,.5)}
 .llc-done .llc-glass{animation:llc-bounce .5s ease-out}
-.llc-coffee,.llc-milk{position:absolute;inset:0;will-change:transform;transition:transform .3s ease-out}
+.llc-coffee,.llc-milk,.llc-foam{position:absolute;inset:0;will-change:transform;transition:transform .3s ease-out}
 .llc-coffee{background:var(--llc-coffee);transform:translateY(calc((1 - var(--llc-e))*100%))}
 .llc-milk{background:#f3e3cf;transform:translateY(calc((1 - var(--llc-e) - var(--llc-m))*100%))}
-.llc-coffee:before,.llc-milk:before{content:"";position:absolute;left:-10%;top:-4px;width:120%;height:8px;
+.llc-foam{background:radial-gradient(circle at 30% 20%,#fff 0 2px,transparent 3px) 0 0/9px 9px,#fbf6ee;
+  transform:translateY(calc((1 - var(--llc-e) - var(--llc-m) - var(--llc-f))*100%))}
+.llc-coffee:before,.llc-milk:before,.llc-foam:before{content:"";position:absolute;left:-10%;top:-4px;width:120%;height:8px;
   background:inherit;border-radius:50%;opacity:0;transition:opacity .4s}
-.llc-overlay[data-stage=pour] .llc-coffee:before,.llc-overlay[data-stage=milk] .llc-milk:before{
+.llc-overlay[data-stage=pour] .llc-coffee:before,.llc-overlay[data-stage=milk] .llc-milk:before,.llc-overlay[data-stage=foam] .llc-foam:before{
   opacity:1;animation:llc-wave 1.1s ease-in-out infinite alternate}
-.llc-espresso.llc-done .llc-coffee:before{opacity:1;background:#c8935a;animation:none}
+.llc-overlay[data-top=crema].llc-done .llc-coffee:before{opacity:1;background:#c8935a;animation:none}
 .llc-art{position:absolute;left:50%;top:12px;width:12px;height:12px;background:#f3e3cf;
   transform:translateX(-50%) rotate(-45deg) scale(0)}
 .llc-art:before,.llc-art:after{content:"";position:absolute;width:12px;height:12px;background:#f3e3cf;border-radius:50%}
 .llc-art:before{top:-6px;left:0}.llc-art:after{left:6px;top:0}
-.llc-espresso .llc-art{display:none}
+.llc-overlay:not([data-top=heart]) .llc-art{display:none}
+.llc-cocoa{position:absolute;left:12%;right:12%;top:3px;height:7px;opacity:0;border-radius:50%;transition:opacity .6s .2s;
+  background:radial-gradient(circle,#6b3f22 0 1px,transparent 1.5px) 0 0/5px 4px}
+.llc-overlay:not([data-top=cocoa]) .llc-cocoa{display:none}
+.llc-done .llc-cocoa{opacity:.9}
 .llc-done .llc-art{animation:llc-pop .5s .2s ease-out forwards,llc-beat .6s .9s ease-in-out}
 .llc-shine{position:absolute;top:0;bottom:0;left:-30px;width:16px;opacity:0;
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)}
@@ -79,6 +86,8 @@ const CSS = `
 .llc-beans i:nth-child(5){left:120px;animation-delay:.6s}
 .llc-label{margin:1rem 0 .25rem;font-size:1.05rem;min-height:1.6rem}
 .llc-msg{display:inline-block}
+.llc-joke{margin:0;font-size:.85rem;font-style:italic;opacity:.75;min-height:2.4em}
+.llc-joke:empty{display:none}
 .llc-swap{animation:llc-text .4s ease-out}
 @keyframes llc-blink{50%{opacity:.25}}
 @keyframes llc-shake{0%,100%{transform:translateX(-1px)}50%{transform:translateX(1px)}}
@@ -92,15 +101,26 @@ const CSS = `
 @keyframes llc-flow{to{transform:translateY(120px)}}
 @keyframes llc-rise{0%{opacity:0;transform:translateY(10px)}30%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
 @media (prefers-reduced-motion:reduce){
-  .llc-rig,.llc-led,.llc-steam i,.llc-beans i,.llc-glass,.llc-shine,.llc-art,.llc-coffee:before,.llc-milk:before,.llc-swap,.llc-stream:before{animation:none!important}
-  .llc-coffee,.llc-milk{transition:none}
+  .llc-rig,.llc-led,.llc-steam i,.llc-beans i,.llc-glass,.llc-shine,.llc-art,.llc-coffee:before,.llc-milk:before,.llc-foam:before,.llc-swap,.llc-stream:before{animation:none!important}
+  .llc-coffee,.llc-milk,.llc-foam,.llc-cocoa{transition:none}
   .llc-overlay{transition:none}.llc-done .llc-art{transform:translateX(-50%) rotate(-45deg) scale(1)}}
 `;
 
 const MESSAGES = {
-  fr: { title: 'Litha Espresso – chargement en cours', grind: 'Mouture des grains…', pour: 'Extraction de l’espresso…', milk: 'Ajout du lait…', done: 'Votre café est prêt', again: 'Un autre café', close: 'Fermer' },
-  en: { title: 'Litha Espresso – loading', grind: 'Grinding the beans…', pour: 'Pulling the espresso…', milk: 'Adding the milk…', done: 'Your coffee is ready', again: 'Another cup', close: 'Close' },
-  ar: { title: 'Litha Espresso – جارٍ التحميل', grind: 'جارٍ طحن البن…', pour: 'جارٍ استخلاص الإسبريسو…', milk: 'جارٍ إضافة الحليب…', done: 'قهوتك جاهزة', again: 'كوب آخر', close: 'إغلاق' },
+  fr: { title: 'Litha Espresso – chargement en cours', grind: 'Mouture des grains…', pour: 'Extraction de l’espresso…', milk: 'Ajout du lait…', foam: 'Moussage du lait…', done: 'Votre café est prêt', again: 'Un autre café', close: 'Fermer',
+    jokes: ['Le serveur s’offre un petit ristretto, ça arrive.', 'Nos octets sont torréfiés à la main.', 'Pas de panique : ce n’est pas un déca.', 'Le dev a dit « encore une tasse et je déploie ».', 'Même les bits ont besoin d’un café le matin.', 'Infusion à 9 bars… pas 404, promis.'] },
+  en: { title: 'Litha Espresso – loading', grind: 'Grinding the beans…', pour: 'Pulling the espresso…', milk: 'Adding the milk…', foam: 'Frothing the milk…', done: 'Your coffee is ready', again: 'Another cup', close: 'Close',
+    jokes: ['The server is having a quick ristretto.', 'Our bytes are hand-roasted.', 'Don’t worry, it’s not decaf.', 'The dev said: “one more cup and I deploy.”', 'Even bits need a coffee in the morning.', 'Brewing at 9 bars… not 404, promise.'] },
+  ar: { title: 'Litha Espresso – جارٍ التحميل', grind: 'جارٍ طحن البن…', pour: 'جارٍ استخلاص الإسبريسو…', milk: 'جارٍ إضافة الحليب…', foam: 'جارٍ تحضير رغوة الحليب…', done: 'قهوتك جاهزة', again: 'كوب آخر', close: 'إغلاق',
+    jokes: ['الخادم يأخذ رشفة ريستريتو سريعة.', 'بياناتنا محمّصة يدويًا.', 'لا تقلق، القهوة ليست منزوعة الكافيين.', 'قال المطوّر: «كوب آخر ثم أنشر التحديث».', 'حتى البِتّات تحتاج قهوة في الصباح.'] },
+};
+
+// How full the glass gets with each layer (0..1 of its height), and what goes on top when it is ready.
+const DRINKS = {
+  espresso: { coffee: 0.45, milk: 0, foam: 0, top: 'crema' },
+  long: { coffee: 0.9, milk: 0, foam: 0, top: 'crema' },
+  latte: { coffee: 0.6, milk: 0.3, foam: 0, top: 'heart' },
+  cappuccino: { coffee: 0.35, milk: 0.25, foam: 0.3, top: 'cocoa' },
 };
 
 /** Language of the user's browser, limited to the supported ones (fr, en, ar). Falls back to English. */
@@ -122,6 +142,58 @@ const clamp = (x) => Math.min(1, Math.max(0, x));
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let uid = 0;
 
+// Optional sound: synthesized with Web Audio (no audio files). Grinder, pouring, steam, then a little "ding".
+function createSound() {
+  const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+  if (!AC) return null;
+  let ctx;
+  try { ctx = new AC(); } catch (e) { return null; }
+  if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+  const master = ctx.createGain();
+  master.gain.value = 0.06;
+  master.connect(ctx.destination);
+  const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  const noise = ctx.createBufferSource();
+  noise.buffer = buf;
+  noise.loop = true;
+  const filter = ctx.createBiquadFilter();
+  const amp = ctx.createGain();
+  amp.gain.value = 0;
+  noise.connect(filter).connect(amp).connect(master);
+  noise.start();
+  const set = (type, freq, q, gain) => {
+    const t = ctx.currentTime;
+    filter.type = type;
+    filter.frequency.setTargetAtTime(freq, t, 0.05);
+    filter.Q.value = q;
+    amp.gain.setTargetAtTime(gain, t, 0.1);
+  };
+  const ding = () => {
+    const t = ctx.currentTime, osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.frequency.value = 1318.5;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.6, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    osc.connect(g).connect(master);
+    osc.start(t);
+    osc.stop(t + 1.3);
+  };
+  return {
+    stage(s) {
+      if (s === 'grind') set('bandpass', 1800, 2, 1);
+      else if (s === 'pour') set('lowpass', 700, 1, 0.6);
+      else if (s === 'milk' || s === 'foam') set('highpass', 2500, 0.7, 0.45);
+      else { set('lowpass', 500, 1, 0); ding(); }
+    },
+    stop() {
+      amp.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => { try { noise.stop(); } catch (e) {} ctx.close && ctx.close().catch(() => {}); }, 1400);
+    },
+  };
+}
+
 /**
  * Show the loader. See README.md (or src/index.d.ts) for every option.
  * @returns {{ setProgress(percent:number):void, setLang(lang:string):void, track<T>(p:Promise<T>):Promise<T>,
@@ -129,9 +201,10 @@ let uid = 0;
  */
 export function showLithaLoader(options = {}) {
   const o = {
-    duration: 5000, lang: 'auto', milk: true, showPercent: true,
+    duration: 5000, indeterminate: false, lang: 'auto', drink: null, milk: true, showPercent: true,
     color: '#0f5a3a', coffeeColor: '#4a2c1a', brand: 'Litha', brandSub: 'ESPRESSO', messages: {},
-    text: null, textDone: null, closeOnDone: true, closeDelay: 1500, again: false, dismissible: true, inline: false,
+    text: null, textDone: null, jokes: false, jokeInterval: 3500, sound: false,
+    closeOnDone: true, closeDelay: 1500, again: false, dismissible: true, inline: false,
     container: null, onDone: null, onStage: null, onClose: null,
     ...options,
   };
@@ -139,20 +212,24 @@ export function showLithaLoader(options = {}) {
   if (!container || typeof container.appendChild !== 'function') {
     throw new TypeError('litha-coffee-loader: `container` must be a DOM element');
   }
+  const drinkName = DRINKS[o.drink] ? o.drink : o.milk === false ? 'espresso' : 'latte';
+  const drink = DRINKS[drinkName];
 
   injectStyles();
   const id = 'llc-' + (++uid);
 
   const overlay = document.createElement('div');
-  overlay.className = 'llc-overlay' + (o.inline ? ' llc-inline' : '') + (o.milk ? '' : ' llc-espresso');
+  overlay.className = 'llc-overlay' + (o.inline ? ' llc-inline' : '');
   overlay.dataset.stage = 'grind';
+  overlay.dataset.drink = drinkName;
+  overlay.dataset.top = drink.top;
   overlay.style.setProperty('--llc-color', o.color);
   overlay.style.setProperty('--llc-coffee', o.coffeeColor);
   overlay.innerHTML = `
     <div class="llc-modal" ${o.inline ? '' : 'role="dialog" aria-modal="true"'} aria-labelledby="${id}-t" tabindex="-1">
       ${o.inline || !o.dismissible ? '' : '<button type="button" class="llc-close"><span aria-hidden="true">×</span></button>'}
       <span id="${id}-t" class="llc-sr"></span>
-      <div class="llc-scene" role="progressbar" aria-labelledby="${id}-t" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="llc-scene" role="progressbar" aria-labelledby="${id}-t" aria-valuemin="0" aria-valuemax="100">
         <div class="llc-beans" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="llc-rig" aria-hidden="true">
           <div class="llc-top llc-dark"></div>
@@ -161,18 +238,21 @@ export function showLithaLoader(options = {}) {
           <div class="llc-spout llc-dark"></div>
           <div class="llc-stream"></div>
           <div class="llc-glass">
-            <div class="llc-milk"></div><div class="llc-coffee"></div><div class="llc-art"></div><div class="llc-shine"></div>
+            <div class="llc-foam"></div><div class="llc-milk"></div><div class="llc-coffee"></div>
+            <div class="llc-art"></div><div class="llc-cocoa"></div><div class="llc-shine"></div>
           </div>
           <div class="llc-tray llc-dark"></div>
           <div class="llc-steam"><i></i><i></i><i></i></div>
         </div>
       </div>
       <p class="llc-label"><span class="llc-msg" role="status"></span><span class="llc-pct" aria-hidden="true"></span></p>
+      ${o.jokes ? '<p class="llc-joke"></p>' : ''}
       ${o.again ? '<button type="button" class="llc-again"></button>' : ''}
     </div>`;
   const q = (s) => overlay.querySelector(s);
   const modal = q('.llc-modal'), scene = q('.llc-scene'), title = q('.llc-sr'), label = q('.llc-label');
-  const msgEl = q('.llc-msg'), pctEl = q('.llc-pct'), againBtn = q('.llc-again'), closeBtn = q('.llc-close');
+  const msgEl = q('.llc-msg'), pctEl = q('.llc-pct'), jokeEl = q('.llc-joke');
+  const againBtn = q('.llc-again'), closeBtn = q('.llc-close');
   q('.llc-logo b').textContent = o.brand || '';
   q('.llc-logo small').textContent = o.brandSub || '';
 
@@ -180,10 +260,12 @@ export function showLithaLoader(options = {}) {
   function buildMessages() {
     const lang = o.lang === 'auto' ? detectLang() : o.lang;
     msgs = { ...(MESSAGES[lang] || MESSAGES.en), ...o.messages };
-    if (o.text) msgs.grind = msgs.pour = msgs.milk = o.text;
+    if (o.text) msgs.grind = msgs.pour = msgs.milk = msgs.foam = o.text;
     if (o.textDone) msgs.done = o.textDone;
+    if (!Array.isArray(msgs.jokes)) msgs.jokes = [];
     modal.lang = MESSAGES[lang] ? lang : 'en';
     label.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    if (jokeEl) jokeEl.dir = label.dir;
     title.textContent = msgs.title;
     if (againBtn) againBtn.textContent = msgs.again;
     if (closeBtn) closeBtn.setAttribute('aria-label', msgs.close);
@@ -191,38 +273,76 @@ export function showLithaLoader(options = {}) {
   buildMessages();
   container.appendChild(overlay);
 
-  const grindEnd = o.milk ? 0.12 : 0.15;
-  const pourEnd = o.milk ? 0.65 : 1;
+  // Progress (0..1) where each stage ends; the time of each stage follows the volume it pours.
+  const grindEnd = 0.12;
+  const total = drink.coffee + drink.milk + drink.foam;
+  const pourEnd = drink.milk || drink.foam ? grindEnd + (1 - grindEnd) * drink.coffee / total : 1;
+  const milkEnd = drink.foam ? pourEnd + (1 - grindEnd) * drink.milk / total : 1;
+
+  const sound = o.sound ? createSound() : null;
   let finished = false, closed = false, raf = null, timerOn = false, rush = null, closeTimer = null;
-  let stage = null, current = 0, lastMsg = '', lastPct = '', lastE = '', lastM = '', lastNow = -1;
-  let pending = 0, generation = 0;
+  let stage = null, current = 0, lastMsg = '', lastPct = '', lastVars = '', lastNow = null;
+  let pending = 0, generation = 0, indet = !!o.indeterminate, jokeTimer = null, jokeIndex = 0;
 
   function render(p) {
     current = p;
     const e = clamp((p - grindEnd) / (pourEnd - grindEnd));
-    const m = o.milk ? clamp((p - pourEnd) / (1 - pourEnd)) : 0;
-    const ev = (e * (o.milk ? 0.6 : 0.9)).toFixed(3), mv = (m * 0.3).toFixed(3);
-    if (ev !== lastE) { lastE = ev; overlay.style.setProperty('--llc-e', ev); }
-    if (mv !== lastM) { lastM = mv; overlay.style.setProperty('--llc-m', mv); }
+    const m = drink.milk ? clamp((p - pourEnd) / (milkEnd - pourEnd)) : 0;
+    const f = drink.foam ? clamp((p - milkEnd) / (1 - milkEnd)) : 0;
+    const vars = [e * drink.coffee, m * drink.milk, f * drink.foam].map((v) => v.toFixed(3));
+    if (vars.join() !== lastVars) {
+      lastVars = vars.join();
+      overlay.style.setProperty('--llc-e', vars[0]);
+      overlay.style.setProperty('--llc-m', vars[1]);
+      overlay.style.setProperty('--llc-f', vars[2]);
+    }
 
-    const next = p >= 1 ? 'done' : p < grindEnd ? 'grind' : p < pourEnd ? 'pour' : 'milk';
+    const next = p >= 1 ? 'done' : p < grindEnd ? 'grind' : p < pourEnd ? 'pour' : p < milkEnd ? 'milk' : 'foam';
     if (next !== stage) {
       stage = next;
       overlay.dataset.stage = next;
+      if (sound) sound.stage(next);
       if (typeof o.onStage === 'function') o.onStage(next);
     }
-    const now = Math.round(p * 100);
-    if (now !== lastNow) { lastNow = now; scene.setAttribute('aria-valuenow', String(now)); }
-    const pct = o.showPercent && next !== 'done' ? ` ${now}%` : '';
+    const pctNum = Math.round(p * 100);
+    const now = indet && next !== 'done' ? null : String(pctNum); // indeterminate progressbar: no aria-valuenow
+    if (now !== lastNow) {
+      lastNow = now;
+      if (now === null) scene.removeAttribute('aria-valuenow');
+      else scene.setAttribute('aria-valuenow', now);
+    }
+    const pct = o.showPercent && !indet && next !== 'done' ? ` ${pctNum}%` : '';
     const msg = msgs[next];
     if (msg !== lastMsg) { // new message: slide/fade it in (textContent keeps custom text safe)
       lastMsg = msg;
-      msgEl.textContent = msg;
-      msgEl.classList.remove('llc-swap');
-      void msgEl.offsetWidth; // restart the animation
-      msgEl.classList.add('llc-swap');
+      swapText(msgEl, msg);
     }
     if (pct !== lastPct) { lastPct = pct; pctEl.textContent = pct; } // percent just updates, no animation
+  }
+
+  function swapText(el, text) {
+    el.textContent = text;
+    el.classList.remove('llc-swap');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('llc-swap');
+  }
+
+  function showJoke() {
+    if (!jokeEl) return;
+    const list = msgs.jokes;
+    if (!list.length) { jokeEl.textContent = ''; return; }
+    swapText(jokeEl, list[jokeIndex % list.length]);
+  }
+  function startJokes() {
+    if (!jokeEl) return;
+    clearInterval(jokeTimer);
+    showJoke();
+    jokeTimer = setInterval(() => { jokeIndex++; showJoke(); }, o.jokeInterval);
+  }
+  function stopJokes() {
+    clearInterval(jokeTimer);
+    jokeTimer = null;
+    if (jokeEl) jokeEl.textContent = '';
   }
 
   function stopTimer() { cancelAnimationFrame(raf); timerOn = false; rush = null; }
@@ -231,6 +351,7 @@ export function showLithaLoader(options = {}) {
     if (finished || closed) return;
     finished = true;
     stopTimer();
+    stopJokes();
     render(1);
     overlay.classList.add('llc-done');
     if (typeof o.onDone === 'function') o.onDone();
@@ -238,26 +359,35 @@ export function showLithaLoader(options = {}) {
     else if (!o.inline && (againBtn || closeBtn)) (againBtn || closeBtn).focus({ preventScroll: true });
   }
 
-  function setProgress(percent) {
+  function advance(p) {
     if (finished || closed) return;
-    const p = clamp(Number(percent) / 100 || 0);
+    p = clamp(p);
     if (p >= 1) return complete();
     render(p);
   }
 
+  // Real progress from the app. In indeterminate mode, the first call switches to a real percentage.
+  function setProgress(percent) {
+    if (finished || closed) return;
+    if (indet) { indet = false; stopTimer(); }
+    advance(Number(percent) / 100 || 0);
+  }
+
   function startTimer() {
-    if (!(o.duration > 0)) return;
+    if (!(o.duration > 0) && !indet) return;
     const start = performance.now();
+    const span = o.duration > 0 ? o.duration : 5000;
     timerOn = true;
     const tick = (now) => {
       let p;
       if (rush) p = rush.from + (1 - rush.from) * Math.min(1, (now - rush.t) / 700); // tracked work is done: fill up fast
+      else if (indet) p = 0.95 * (1 - Math.exp((start - now) / (span / 2))); // never ends by itself: slows down near 95%
       else {
-        p = (now - start) / o.duration;
+        p = (now - start) / span;
         if (pending > 0) p = Math.min(p, 0.95); // keep the last sip until the tracked work is done
       }
-      setProgress(p * 100);
-      if (!finished && !closed) raf = requestAnimationFrame(tick);
+      advance(p);
+      if (!finished && !closed && timerOn) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
@@ -282,12 +412,13 @@ export function showLithaLoader(options = {}) {
     if (closed) return;
     stopTimer();
     clearTimeout(closeTimer);
-    generation++; pending = 0;
+    generation++; pending = 0; indet = !!o.indeterminate;
     finished = false; stage = null; lastMsg = ''; lastPct = '';
     overlay.classList.remove('llc-done');
     render(0);
     if (!o.inline) modal.focus({ preventScroll: true });
     startTimer();
+    startJokes();
   }
 
   // Change the language while the loader is showing
@@ -296,6 +427,7 @@ export function showLithaLoader(options = {}) {
     buildMessages();
     lastMsg = '';
     render(current);
+    if (jokeTimer) showJoke();
   }
 
   function onKey(e) {
@@ -316,7 +448,9 @@ export function showLithaLoader(options = {}) {
     if (closed) return;
     closed = true;
     stopTimer();
+    stopJokes();
     clearTimeout(closeTimer);
+    if (sound) sound.stop();
     keyTarget.removeEventListener('keydown', onKey);
     const hadFocus = overlay.contains(document.activeElement);
     overlay.classList.add('llc-leaving');
@@ -337,6 +471,7 @@ export function showLithaLoader(options = {}) {
 
   render(0);
   startTimer();
+  startJokes();
 
   return { setProgress, setLang, track, restart, complete, close };
 }
